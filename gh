@@ -1,0 +1,119 @@
+import os, zipfile, textwrap, pathlib
+root = pathlib.Path("/mnt/data/Kamals_Block_World")
+(root / "app/src/main/assets").mkdir(parents=True, exist_ok=True)
+(root / "app/src/main/java/com/kamal/blockworld").mkdir(parents=True, exist_ok=True)
+(root / ".github/workflows").mkdir(parents=True, exist_ok=True)
+
+html = r'''<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Kamal's Block World</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#18212b;color:white;font-family:system-ui;overflow:hidden;touch-action:none}
+header{height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;background:#263746;font-weight:800}
+#game{display:block;width:100vw;height:calc(100dvh - 118px);background:#80c9f2;image-rendering:pixelated}
+#bar{height:70px;display:flex;align-items:center;justify-content:center;gap:7px;background:#263746;padding:6px}
+button{border:2px solid #718596;border-radius:9px;background:#34495a;color:white;font-size:15px;font-weight:700;padding:10px}
+button.active{border-color:#ffe16b;background:#536477}#help{font-size:12px;opacity:.85}
+</style></head><body>
+<header><span>🧱 Kamal's Block World</span><span id="count">Blocks: 0</span></header>
+<canvas id="game"></canvas>
+<div id="bar"><button id="left">◀</button><button id="jump">⬆</button><button id="right">▶</button><button id="mine" class="active">⛏ Mine</button><button id="place">＋ Place</button></div>
+<div id="help" style="text-align:center;padding:3px">Move, jump, mine blocks, and build your own world. Your world saves automatically.</div>
+<script>
+(()=>{const c=document.getElementById('game'),ctx=c.getContext('2d');let W,H,scale=1;
+function resize(){W=c.width=Math.floor(innerWidth*devicePixelRatio);H=c.height=Math.floor((innerHeight-118)*devicePixelRatio);scale=devicePixelRatio;ctx.imageSmoothingEnabled=false}addEventListener('resize',resize);resize();
+const S=32, worldW=90, worldH=35;let map=Array.from({length:worldH},(_,y)=>Array.from({length:worldW},(_,x)=>y>17+Math.floor(Math.sin(x*.22)*2)?(y===18+Math.floor(Math.sin(x*.22)*2)?1:2):0));
+let saved;try{saved=JSON.parse(localStorage.getItem('kamalWorld'))}catch{}if(saved?.map)map=saved.map;
+let p={x:100,y:300,vx:0,vy:0,on:false};let keys={};let selected=1,mode='mine',camera=0,blocks=0;
+const colors={1:'#4caf50',2:'#8b5a35',3:'#888f99',4:'#e5c84c'};
+function save(){localStorage.setItem('kamalWorld',JSON.stringify({map}))}
+function tile(x,y){return map[y]?.[x]||0}
+function solid(x,y){return tile(x,y)>0}
+function press(id,fn){let b=document.getElementById(id);b.addEventListener('pointerdown',e=>{e.preventDefault();fn(true)});['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,()=>fn(false)))}
+press('left',v=>keys.left=v);press('right',v=>keys.right=v);press('jump',v=>{if(v&&p.on){p.vy=-10;p.on=false}});
+document.getElementById('mine').onclick=()=>{mode='mine';document.getElementById('mine').classList.add('active');document.getElementById('place').classList.remove('active')};
+document.getElementById('place').onclick=()=>{mode='place';document.getElementById('place').classList.add('active');document.getElementById('mine').classList.remove('active')};
+function action(e){let r=c.getBoundingClientRect(),x=(e.clientX-r.left)*devicePixelRatio+camera,y=(e.clientY-r.top)*devicePixelRatio,tx=Math.floor(x/(S*scale)),ty=Math.floor(y/(S*scale));if(tx<0||tx>=worldW||ty<0||ty>=worldH)return;
+if(mode==='mine'){if(map[ty][tx]){map[ty][tx]=0;blocks++;document.getElementById('count').textContent='Blocks: '+blocks;save()}}
+else if(!map[ty][tx]&&Math.abs(tx*S-p.x)<S*4&&Math.abs(ty*S-p.y)<S*4){map[ty][tx]=selected;blocks=Math.max(0,blocks-1);document.getElementById('count').textContent='Blocks: '+blocks;save()}}
+c.addEventListener('pointerdown',action);
+let last=0;function loop(t){let dt=Math.min((t-last)/16,2)||1;last=t;let speed=3.2;p.vx=((keys.right?1:0)-(keys.left?1:0))*speed;p.x+=p.vx*dt;p.vy+=.55*dt;p.y+=p.vy*dt;p.on=false;
+let l=Math.floor((p.x+4)/(S)),r=Math.floor((p.x+24)/(S)),b=Math.floor((p.y+30)/(S));
+if(p.vy>=0&&(solid(l,b)||solid(r,b))){p.y=b*S-30;p.vy=0;p.on=true}
+if(p.y>H*2){p.x=100;p.y=100;p.vy=0}
+camera=Math.max(0,Math.min(worldW*S*scale-W,p.x*scale-W*.4));
+ctx.fillStyle='#80c9f2';ctx.fillRect(0,0,W,H);
+let start=Math.floor(camera/(S*scale)),end=Math.min(worldW,start+Math.ceil(W/(S*scale))+2);
+for(let y=0;y<worldH;y++)for(let x=start;x<end;x++){let v=tile(x,y);if(v){ctx.fillStyle=colors[v]||'#888';ctx.fillRect(x*S*scale-camera,y*S*scale,S*scale,S*scale);ctx.strokeStyle='rgba(0,0,0,.18)';ctx.strokeRect(x*S*scale-camera,y*S*scale,S*scale,S*scale)}}
+ctx.fillStyle='#e54b4b';ctx.fillRect(p.x*scale-camera,p.y*scale,24*scale,30*scale);ctx.fillStyle='#ffe0bd';ctx.fillRect(p.x*scale-camera+5*scale,p.y*scale+5*scale,14*scale,10*scale);
+requestAnimationFrame(loop)}requestAnimationFrame(loop);
+})();
+</script></body></html>'''
+(root / "app/src/main/assets/index.html").write_text(html)
+
+(root/"settings.gradle").write_text("pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\ndependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }\nrootProject.name = 'KamalsBlockWorld'\ninclude ':app'\n")
+(root/"build.gradle").write_text("plugins { id 'com.android.application' version '8.7.3' apply false }\n")
+(root/"gradle.properties").write_text("org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\n")
+(root/"app/build.gradle").write_text("""plugins { id 'com.android.application' }
+android {
+    namespace 'com.kamal.blockworld'
+    compileSdk 35
+    defaultConfig { applicationId 'com.kamal.blockworld'; minSdk 23; targetSdk 35; versionCode 1; versionName '1.0' }
+}
+""")
+(root/"app/src/main/AndroidManifest.xml").write_text("""<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="Kamal's Block World" android:usesCleartextTraffic="true"><activity android:name=".MainActivity" android:screenOrientation="landscape" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application></manifest>""")
+(root/"app/src/main/java/com/kamal/blockworld/MainActivity.java").write_text("""package com.kamal.blockworld;
+import android.app.Activity;
+import android.os.Bundle;
+import android.webkit.WebView;
+import android.webkit.WebSettings;
+public class MainActivity extends Activity {
+ @Override public void onCreate(Bundle b){super.onCreate(b); WebView w=new WebView(this); WebSettings s=w.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); w.setOverScrollMode(WebView.OVER_SCROLL_NEVER); setContentView(w); w.loadUrl("file:///android_asset/index.html");}
+ @Override public void onBackPressed(){super.onBackPressed();}
+}
+""")
+(root/".github/workflows/build-apk.yml").write_text("""name: Build Android APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build debug APK
+        run: gradle assembleDebug
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kamals-Block-World-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+""")
+(root/"README.md").write_text("""# Kamal's Block World 🎮
+A small Minecraft-inspired 2D block-building game for Android.
+
+## Build an APK on GitHub (no Windows PC needed)
+1. Create a GitHub account if you don't already have one.
+2. Create a **new public repository** named `kamals-block-world`.
+3. Upload the contents of this folder (keep the `.github` folder).
+4. Open the repository's **Actions** tab and choose **Build Android APK**.
+5. Tap **Run workflow** (or wait for the first push build).
+6. When the run finishes, open it and download the artifact named `Kamals-Block-World-APK`.
+7. Extract the downloaded ZIP on your Android tablet and tap `app-debug.apk` to install. Android may ask you to allow installs from that file app; only proceed if you trust the file you built.
+
+## Play
+Use the on-screen arrows and jump button. Tap **Mine** to remove blocks and **Place** to build. The world saves in the app/browser storage.
+""")
+zip_path="/mnt/data/Kamals_Block_World_GitHub_APK_Project.zip"
+with zipfile.ZipFile(zip_path,"w",zipfile.ZIP_DEFLATED) as z:
+    for f in root.rglob("*"):
+        if f.is_file():
+            z.write(f, f.relative_to(root.parent))
+print(zip_path, os.path.getsize(zip_path))
